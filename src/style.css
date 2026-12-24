@@ -1,0 +1,401 @@
+/* ============================================================
+   Tema — tudo que muda entre dia e noite vive aqui.
+   O canvas lê os mesmos valores via theme.ts.
+   ============================================================ */
+
+/* Árvores, cerca e tijolo são instanciados por <use>, e o CSS não alcança o
+   shadow tree — essas cores entram como atributo de apresentação com var().
+   Registrar as variáveis como <color> é o que permite animá-las na troca
+   dia/noite; sem isso a transição simplesmente não acontece nelas. */
+@property --canopy     { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --branch     { syntax: '<color>'; inherits: true; initial-value: #8e4a3e; }
+@property --fence      { syntax: '<color>'; inherits: true; initial-value: #a04d3d; }
+@property --fence-dark { syntax: '<color>'; inherits: true; initial-value: #8c4134; }
+@property --brick      { syntax: '<color>'; inherits: true; initial-value: #e2a98d; }
+@property --brick-line { syntax: '<color>'; inherits: true; initial-value: #cf8b6d; }
+@property --cloud      { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --pine       { syntax: '<color>'; inherits: true; initial-value: #557f9f; }
+@property --pine-dark  { syntax: '<color>'; inherits: true; initial-value: #41688a; }
+
+:root {
+  transition:
+    --canopy var(--t), --branch var(--t), --fence var(--t), --fence-dark var(--t),
+    --brick var(--t), --brick-line var(--t), --cloud var(--t),
+    --pine var(--t), --pine-dark var(--t);
+
+  /* preenchimento 0..1 de cada neve raspável; o JS escreve aqui */
+  --f-roof-l: 1;
+  --f-roof-r: 1;
+  --f-eave: 1;
+  --f-chimney: 1;
+
+  /* altura da linha do horizonte, em % do documento; o JS escreve aqui */
+  --horizon-pct: 80%;
+
+  --sky-top:      #8fbfe4;
+  --sky-bottom:   #cfe4f4;
+  --sky-band:     rgba(255, 255, 255, 0.22);
+
+  --cloud:        #ffffff;
+  --ground:       #ffffff;
+  --ground-shade: rgba(160, 190, 215, 0.18);
+
+  --pine:         #557f9f;
+  --pine-dark:    #41688a;
+  --canopy:       #ffffff;
+  --branch:       #8e4a3e;
+
+  --brick:        #e2a98d;
+  --brick-line:   #cf8b6d;
+  --roof-trim:    #b5503c;
+
+  --snow:         #ffffff;
+  --glass:        #ecc987;
+  --frame:        #b0563c;
+  --door:         #c99a5a;
+  --door-dark:    #a0702f;
+
+  --fence:        #a04d3d;
+  --fence-dark:   #8c4134;
+
+  --text:         #a4183a;
+  --ornament:     #b4542f;
+
+  --ui:           #35485c;
+  --ui-bg:        rgba(255, 255, 255, 0.62);
+  --ink:          #2b3a4a;
+
+  --glow:         0;
+  --stars:        0;
+
+  --t: 900ms cubic-bezier(.4, 0, .2, 1);
+}
+
+html.night {
+  --sky-top:      #070f26;
+  --sky-bottom:   #28406c;
+  --sky-band:     rgba(150, 180, 230, 0.10);
+
+  --cloud:        #c9d6ec;
+  --ground:       #e2eaf8;
+  --ground-shade: rgba(110, 140, 190, 0.22);
+
+  --pine:         #2d4664;
+  --pine-dark:    #223751;
+  --canopy:       #dbe5f5;
+  --branch:       #5b3a35;
+
+  --brick:        #8e6a5a;
+  --brick-line:   #74513f;
+  --roof-trim:    #6f3a31;
+
+  --snow:         #e9effb;
+  --glass:        #ffd98a;
+  --frame:        #6f3a31;
+  --door:         #8d6a43;
+  --door-dark:    #6b4a28;
+
+  --fence:        #6b3a30;
+  --fence-dark:   #5a2f27;
+
+  --text:         #8e1b31;
+  --ornament:     #8c4a2c;
+
+  --ui:           #e8eefb;
+  --ui-bg:        rgba(20, 34, 62, 0.55);
+  --ink:          #dce6f8;
+
+  --glow:         1;
+  --stars:        1;
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+* { box-sizing: border-box; }
+
+html {
+  height: 100%;
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar { display: none; }
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+  background: var(--ground);
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--t);
+}
+
+/* ============================================================
+   Documento rolável: céu em cima, faixa branca embaixo
+   ============================================================ */
+#doc {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(to bottom, var(--sky-top) 0, var(--sky-bottom) var(--horizon-pct));
+  transition: background var(--t);
+}
+
+/* faixas suaves de nuvem no céu */
+#doc::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 var(--band-h, 20%) 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 9% at 18% 46%, var(--sky-band), transparent 70%),
+    radial-gradient(48% 7% at 72% 30%, var(--sky-band), transparent 70%),
+    radial-gradient(70% 8% at 46% 64%, var(--sky-band), transparent 70%),
+    radial-gradient(40% 6% at 88% 56%, var(--sky-band), transparent 70%);
+  transition: background var(--t);
+}
+
+.scene {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: block;
+}
+
+.scene .pines  use { fill: var(--pine); }
+.scene .pines  use:nth-child(even) { fill: var(--pine-dark); }
+
+.scene .snow,
+.scene .snow path { fill: var(--snow); transition: fill var(--t); }
+.scene .snow-stroke { stroke: var(--snow); transition: stroke var(--t); }
+
+.scene .glass      { fill: var(--glass); transition: fill var(--t); }
+.scene .frame      { stroke: var(--frame); transition: stroke var(--t); }
+.scene .frame-thin { stroke: var(--frame); transition: stroke var(--t); }
+
+.scene .window .glass {
+  filter: drop-shadow(0 0 calc(var(--glow) * 16px) rgba(255, 196, 92, .85))
+          drop-shadow(0 0 calc(var(--glow) * 40px) rgba(255, 176, 60, .45));
+  transition: fill var(--t), filter var(--t);
+}
+
+/* Neve raspável: o recorte come a peça de BAIXO para cima, que é como a
+   neve de telhado realmente some — escorrega pelo beiral e sobra na cumeeira. */
+#snow-roof-l  { clip-path: inset(0 0 calc((1 - var(--f-roof-l))   * 100%) 0); }
+#snow-roof-r  { clip-path: inset(0 0 calc((1 - var(--f-roof-r))   * 100%) 0); }
+#snow-eave    { clip-path: inset(0 0 calc((1 - var(--f-eave))     * 100%) 0); }
+#snow-chimney { clip-path: inset(0 0 calc((1 - var(--f-chimney))  * 100%) 0); }
+
+.scene .smoke circle {
+  fill: #fff;
+  opacity: .85;
+  animation: rise 5s ease-in infinite;
+}
+.scene .smoke circle:nth-child(2) { animation-delay: -1.6s; }
+.scene .smoke circle:nth-child(3) { animation-delay: -3.2s; }
+
+@keyframes rise {
+  0%   { transform: translate(0, 34px) scale(.5); opacity: 0; }
+  22%  { opacity: .85; }
+  100% { transform: translate(-26px, -92px) scale(1.5); opacity: 0; }
+}
+
+.night-only { opacity: var(--stars); transition: opacity var(--t); }
+.moon { fill: #fdf6dd; }
+.moon-crater { fill: #e9dfb8; }
+.stars circle { fill: #fff; }
+
+/* ============================================================
+   Nuvem do nome — é o "login", na mesma página
+   ============================================================ */
+.cloud {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(400px, 88vw);
+  z-index: 3;
+}
+
+.cloud-shape {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 24px rgba(30, 60, 100, .16));
+}
+
+.cloud-form {
+  position: absolute;
+  inset: 34% 14% 8% 14%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.cloud-label {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 10.5px;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: #9fb0c2;
+}
+
+#name-input {
+  width: 100%;
+  padding: 2px 6px 5px;
+  border: none;
+  border-bottom: 2px dashed #cfdcea;
+  background: transparent;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.4rem, 5.4vw, 1.9rem);
+  font-weight: 600;
+  color: #a4183a;
+  text-align: center;
+  outline: none;
+  transition: border-color .2s ease;
+}
+#name-input::placeholder { color: #c3d0dd; font-weight: 500; }
+#name-input:focus { border-bottom-color: #a4183a; }
+
+.cloud-go {
+  margin-top: 7px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  color: #8296aa;
+  cursor: pointer;
+  transition: color .18s ease, background-color .18s ease;
+}
+.cloud-go:hover { color: #a4183a; background: rgba(164, 24, 58, .07); }
+
+/* ============================================================
+   Faixa branca + saudação (altura fixa)
+   ============================================================ */
+.band {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: var(--ground);
+  transition: background-color var(--t);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.4vh, 18px);
+  padding: 0 24px;
+}
+
+.band::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 70px;
+  background: linear-gradient(to bottom, var(--ground-shade), transparent);
+  transition: background var(--t);
+}
+
+.greeting {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: .98;
+  text-align: center;
+  color: var(--text);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .045em;
+  font-size: clamp(1.9rem, 6.8vw, 5rem);
+  transition: color var(--t);
+}
+.greeting .l2 { max-width: 92vw; overflow-wrap: anywhere; }
+.greeting .l2[hidden] { display: none; }
+
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(58%, 440px);
+  opacity: .9;
+}
+.ornament i { flex: 1; height: 2px; background: var(--ornament); transition: background-color var(--t); }
+.ornament b { width: 7px; height: 7px; border-radius: 50%; background: var(--ornament); transition: background-color var(--t); }
+
+/* ============================================================
+   Canvas da simulação — fixo na janela, deslocado pelo scroll
+   ============================================================ */
+#snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 2;
+  touch-action: none;
+  cursor: grab;
+}
+#snow.grabbing { cursor: grabbing; }
+
+/* ============================================================
+   Botões flutuantes
+   ============================================================ */
+.icon-btn {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  z-index: 6;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  color: var(--ui);
+  background: var(--ui-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background-color var(--t), color var(--t), transform .18s ease;
+}
+.icon-btn:hover { transform: scale(1.08); }
+.icon-btn:active { transform: scale(.94); }
+
+#theme-toggle { right: 14px; }
+#melt { right: 66px; }
+
+.i-moon { display: none; }
+html.night .i-sun  { display: none; }
+html.night .i-moon { display: block; }
+
+.hint {
+  position: fixed;
+  left: 50%;
+  /* acima da faixa branca: embaixo ela cobre o ornamento da saudacao */
+  bottom: calc(var(--band-h, 180px) + 16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 6;
+  margin: 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--ui);
+  background: var(--ui-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 1s ease, background-color var(--t), color var(--t);
+  pointer-events: none;
+}
+.hint.gone { opacity: 0; }
+
+@media (max-width: 560px) {
+  .hint { font-size: 11px; white-space: normal; max-width: 84vw; text-align: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene .smoke circle { animation: none; opacity: .5; }
+  * { transition-duration: 1ms !important; }
+}

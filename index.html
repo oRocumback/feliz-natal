@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#8fbfe4" />
+<title>Feliz Natal</title>
+<meta name="claude:search" content="Cartão de Natal interativo com neve que se acumula de verdade. A pessoa escreve o nome numa nuvem, desce para a cena de uma casinha de tijolo nevada, e arrasta na neve para juntar bolas, empilhar bonecos de até três bolas e atirá-los uns nos outros. Dá para raspar a neve do telhado e da chaminé; o céu entra em modo noturno à noite. Parece a brincadeira de neve do claude.ai, num cenário de postal de Natal." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+<!-- O documento é mais alto que a janela: sobra de céu (nuvem) + área
+     jogável + faixa branca. A altura vem do layout.ts, via JS. -->
+<div id="doc">
+
+  <!-- ===================== NUVEM DO NOME ===================== -->
+  <div class="cloud" id="cloud">
+    <svg class="cloud-shape" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="var(--cloud)">
+        <circle cx="104" cy="104" r="62" />
+        <circle cx="178" cy="74"  r="74" />
+        <circle cx="266" cy="88"  r="62" />
+        <circle cx="318" cy="116" r="46" />
+        <circle cx="62"  cy="128" r="44" />
+        <rect x="58" y="104" width="266" height="64" rx="32" />
+      </g>
+    </svg>
+    <form class="cloud-form" id="name-form" autocomplete="off">
+      <label class="cloud-label" for="name-input">Seu nome</label>
+      <input id="name-input" type="text" maxlength="20" placeholder="escreva aqui"
+             aria-label="Seu nome" autocomplete="off" autocapitalize="words" spellcheck="false" />
+      <button class="cloud-go" id="go" type="submit">descer para a neve ↓</button>
+    </form>
+  </div>
+
+  <!-- ===================== CENÁRIO (SVG) ===================== -->
+  <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <defs>
+      <pattern id="brick" width="64" height="32" patternUnits="userSpaceOnUse">
+        <rect width="64" height="32" fill="var(--brick)" />
+        <g stroke="var(--brick-line)" stroke-width="2.5" fill="none" stroke-linecap="square">
+          <path d="M0 0 H64 M0 16 H64" />
+          <path d="M0 0 V16 M64 0 V16" />
+          <path d="M32 16 V32" />
+        </g>
+      </pattern>
+
+      <g id="pine">
+        <path d="M-62 0 L0 -112 L62 0 Z" />
+        <path d="M-50 -58 L0 -162 L50 -58 Z" />
+        <path d="M-37 -110 L0 -206 L37 -110 Z" />
+      </g>
+
+      <g id="tree">
+        <g class="canopy" fill="var(--canopy)">
+          <circle cx="-58" cy="-232" r="60" />
+          <circle cx="16" cy="-266" r="74" />
+          <circle cx="84" cy="-214" r="56" />
+          <circle cx="-14" cy="-182" r="72" />
+          <circle cx="58" cy="-162" r="54" />
+          <circle cx="-88" cy="-172" r="46" />
+          <circle cx="30" cy="-120" r="44" />
+          <circle cx="-44" cy="-118" r="40" />
+        </g>
+        <g class="branch" fill="none" stroke="var(--branch)" stroke-width="9" stroke-linecap="round">
+          <path d="M0 0 V-258" />
+          <path d="M0 -146 L-66 -206" />
+          <path d="M-42 -184 L-56 -236" />
+          <path d="M0 -182 L62 -242" />
+          <path d="M40 -218 L32 -268" />
+          <path d="M0 -214 L-32 -274" />
+          <path d="M0 -112 L52 -164" />
+          <path d="M0 -96 L-48 -142" />
+        </g>
+      </g>
+
+      <g id="fence">
+        <g fill="var(--fence)">
+          <rect x="0" y="-108" width="360" height="15" rx="3" transform="rotate(5)" />
+          <rect x="0" y="-62" width="360" height="15" rx="3" transform="rotate(5)" />
+        </g>
+        <g fill="var(--fence-dark)">
+          <rect x="8" y="-128" width="15" height="128" rx="3" />
+          <rect x="94" y="-120" width="15" height="120" rx="3" />
+          <rect x="180" y="-112" width="15" height="112" rx="3" />
+          <rect x="266" y="-104" width="15" height="104" rx="3" />
+          <rect x="348" y="-96" width="15" height="96" rx="3" />
+        </g>
+      </g>
+    </defs>
+
+    <!-- lua + estrelas -->
+    <g class="night-only" id="nightsky">
+      <circle class="moon" cx="352" cy="150" r="52" />
+      <circle class="moon-crater" cx="370" cy="132" r="11" />
+      <circle class="moon-crater" cx="336" cy="166" r="8" />
+      <circle class="moon-crater" cx="364" cy="180" r="6" />
+      <g class="stars" id="stars"></g>
+    </g>
+
+    <!-- pinheiros de fundo -->
+    <g class="pines" id="pines"></g>
+
+    <!-- casa (15% maior que antes, escalada a partir da base) -->
+    <g class="house" transform="translate(760 900) scale(1.15) translate(-760 -900)">
+      <rect x="838" y="150" width="72" height="420" fill="url(#brick)" />
+      <rect x="828" y="150" width="92" height="16" fill="var(--brick-line)" />
+
+      <!-- neve da chaminé: raspável, por isso tem id e recorte próprio -->
+      <path id="snow-chimney" class="snow scrape"
+            d="M824 152 h100 q16 0 16 -14 q-18 -16 -40 -8 q-16 -14 -36 -2 q-20 -4 -24 10 q-6 14 -16 14 Z" />
+
+      <g class="smoke">
+        <circle cx="872" cy="104" r="15" />
+        <circle cx="880" cy="68" r="19" />
+        <circle cx="868" cy="26" r="24" />
+      </g>
+
+      <path d="M628 900 L628 512 L760 172 L892 512 L892 900 Z" fill="url(#brick)" />
+
+      <path d="M608 548 L760 174 L912 548" fill="none" stroke="var(--roof-trim)"
+            stroke-width="54" stroke-linecap="round" stroke-linejoin="round" />
+
+      <!-- as duas águas são separadas para poderem ser raspadas uma de cada vez -->
+      <path id="snow-roof-l" class="snow-stroke scrape" d="M608 536 L760 164" fill="none"
+            stroke-width="44" stroke-linecap="round" />
+      <path id="snow-roof-r" class="snow-stroke scrape" d="M760 164 L912 536" fill="none"
+            stroke-width="44" stroke-linecap="round" />
+
+      <g class="window">
+        <circle class="glass" cx="760" cy="372" r="44" />
+        <circle class="frame" cx="760" cy="372" r="44" fill="none" stroke-width="11" />
+        <path class="frame-thin" d="M760 328 V416 M716 372 H804" fill="none" stroke-width="7" />
+      </g>
+
+      <path d="M596 524 H924" fill="none" stroke="var(--roof-trim)" stroke-width="26" stroke-linecap="round" />
+      <g id="snow-eave" class="scrape">
+        <path class="snow-stroke" d="M600 512 H920" fill="none" stroke-width="20" stroke-linecap="round" />
+        <g class="snow">
+          <path d="M640 520 q8 26 16 0 Z" />
+          <path d="M700 520 q9 34 18 0 Z" />
+          <path d="M790 520 q8 24 16 0 Z" />
+          <path d="M862 520 q10 30 20 0 Z" />
+        </g>
+      </g>
+
+      <g class="window">
+        <rect class="glass" x="652" y="596" width="86" height="80" rx="4" />
+        <rect class="frame" x="652" y="596" width="86" height="80" rx="4" fill="none" stroke-width="10" />
+        <path class="frame-thin" d="M695 596 V676 M652 636 H738" fill="none" stroke-width="6" />
+      </g>
+
+      <path d="M786 900 V642 a44 44 0 0 1 88 0 V900 Z" fill="var(--door)" />
+      <path d="M786 900 V642 a44 44 0 0 1 88 0 V900" fill="none" stroke="var(--door-dark)" stroke-width="8" stroke-linejoin="round" />
+      <path d="M830 604 V900" stroke="var(--door-dark)" stroke-width="4" opacity=".55" />
+      <circle cx="856" cy="772" r="7" fill="var(--door-dark)" />
+    </g>
+
+    <use href="#fence" transform="translate(948 900)" />
+
+    <!-- árvores: preenchem a largura extra das telas grandes -->
+    <g class="trees" id="trees"></g>
+  </svg>
+
+  <!-- ===================== FAIXA BRANCA ===================== -->
+  <div class="band" id="band">
+    <h1 class="greeting" id="greeting">
+      <span class="l1" id="greet-l1">Feliz Natal</span>
+      <span class="l2" id="greet-l2" hidden></span>
+    </h1>
+    <div class="ornament" aria-hidden="true"><i></i><b></b><i></i></div>
+  </div>
+</div>
+
+<!-- ===================== SIMULAÇÃO ===================== -->
+<canvas id="snow"></canvas>
+
+<!-- ===================== UI ===================== -->
+<button id="theme-toggle" class="icon-btn" type="button" title="Dia / noite" aria-label="Alternar dia e noite">
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <g class="i-sun" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="4.4" />
+      <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+    </g>
+    <path class="i-moon" d="M20 14.2A8.2 8.2 0 1 1 10.3 4a6.6 6.6 0 0 0 9.7 10.2Z" fill="currentColor" />
+  </svg>
+</button>
+
+<button id="melt" class="icon-btn" type="button" title="Assentar a neve" aria-label="Assentar a neve acumulada">
+  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 16h16" /><path d="M8 20h8" />
+    <path d="M12 3v7" /><path d="M9 7l3 3 3-3" />
+  </svg>
+</button>
+
+<p class="hint" id="hint">Arraste na neve para juntar uma bola</p>
+
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>
